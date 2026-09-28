@@ -3,6 +3,7 @@ const DEFAULT_GOAL_VALUE = 10560;
 const STORAGE_KEY = 'hourCounterEntries';
 const GOAL_VALUE_STORAGE_KEY = 'monthlyGoalValue';
 const LEGACY_GOAL_HOURS_STORAGE_KEY = 'monthlyGoalHours';
+const INCLUDE_TODAY_STORAGE_KEY = 'includeTodayInPace';
 const SPREADSHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxvnESpg2ImihYg3TNDM03vYmcGQV50tNqeK9FHJ297KYlCXNMc_pYgl7dh_eGzM-Mp/exec';
 
 const form = document.querySelector('#hours-form');
@@ -23,6 +24,7 @@ const remainingHours = document.querySelector('#remaining-hours');
 const remainingValue = document.querySelector('#remaining-value');
 const paceRemainingHours = document.querySelector('#pace-remaining-hours');
 const pacePeriod = document.querySelector('#pace-period');
+const includeTodayInput = document.querySelector('#include-today-input');
 const businessDayHours = document.querySelector('#business-day-hours');
 const businessDaysCount = document.querySelector('#business-days-count');
 const calendarDayHours = document.querySelector('#calendar-day-hours');
@@ -44,6 +46,7 @@ const syncStatus = document.querySelector('#sync-status');
 let entries = [];
 let isSyncing = false;
 let monthlyGoalValue = loadMonthlyGoalValue();
+let includeTodayInPace = loadIncludeTodayInPace();
 
 const inputError = document.createElement('p');
 inputError.className = 'input-error';
@@ -118,6 +121,16 @@ function loadMonthlyGoalValue() {
 
 function saveMonthlyGoalValue() {
   localStorage.setItem(GOAL_VALUE_STORAGE_KEY, String(monthlyGoalValue));
+}
+
+function loadIncludeTodayInPace() {
+  const savedPreference = localStorage.getItem(INCLUDE_TODAY_STORAGE_KEY);
+
+  return savedPreference === null ? true : savedPreference === 'true';
+}
+
+function saveIncludeTodayInPace() {
+  localStorage.setItem(INCLUDE_TODAY_STORAGE_KEY, String(includeTodayInPace));
 }
 
 function saveLocalEntries() {
@@ -329,13 +342,14 @@ function getHoursForDate(date = new Date()) {
   }, 0);
 }
 
-function getRemainingDaysInMonth(date = new Date()) {
+function getRemainingDaysInMonth(date = new Date(), includeToday = true) {
   const year = date.getFullYear();
   const month = date.getMonth();
   const lastDay = new Date(year, month + 1, 0).getDate();
+  const startDay = date.getDate() + (includeToday ? 0 : 1);
   let businessDays = 0;
 
-  for (let day = date.getDate(); day <= lastDay; day += 1) {
+  for (let day = startDay; day <= lastDay; day += 1) {
     const dayOfWeek = new Date(year, month, day).getDay();
 
     if (dayOfWeek !== 0 && dayOfWeek !== 6) {
@@ -345,7 +359,7 @@ function getRemainingDaysInMonth(date = new Date()) {
 
   return {
     businessDays,
-    calendarDays: lastDay - date.getDate() + 1,
+    calendarDays: Math.max(lastDay - startDay + 1, 0),
     lastDay: new Date(year, month, lastDay)
   };
 }
@@ -468,20 +482,21 @@ function render() {
   const percent = monthlyGoalHours > 0
     ? Math.min((totalHours / monthlyGoalHours) * 100, 100)
     : 0;
-  const remainingDays = getRemainingDaysInMonth(today);
-  const hoursPerBusinessDay = remainingDays.businessDays > 0
-    ? missingHours / remainingDays.businessDays
+  const paceRemainingDays = getRemainingDaysInMonth(today, includeTodayInPace);
+  const dailyRemainingDays = getRemainingDaysInMonth(today);
+  const hoursPerBusinessDay = paceRemainingDays.businessDays > 0
+    ? missingHours / paceRemainingDays.businessDays
     : 0;
-  const hoursPerCalendarDay = remainingDays.calendarDays > 0
-    ? missingHours / remainingDays.calendarDays
+  const hoursPerCalendarDay = paceRemainingDays.calendarDays > 0
+    ? missingHours / paceRemainingDays.calendarDays
     : 0;
   const isBusinessDay = today.getDay() !== 0 && today.getDay() !== 6;
   const missingHoursAtStartOfDay = Math.max(
     monthlyGoalHours - (totalHours - todayHours),
     0
   );
-  const dailyGoal = isBusinessDay && remainingDays.businessDays > 0
-    ? missingHoursAtStartOfDay / remainingDays.businessDays
+  const dailyGoal = isBusinessDay && dailyRemainingDays.businessDays > 0
+    ? missingHoursAtStartOfDay / dailyRemainingDays.businessDays
     : 0;
   const dailyMissing = Math.max(dailyGoal - todayHours, 0);
   const dailyPercent = dailyGoal > 0
@@ -491,6 +506,7 @@ function render() {
   goalSubtitle.textContent = `Cada hora vale ${formatCurrency(HOUR_VALUE)}. A meta e fechar ${formatHours(monthlyGoalHours)} no mes.`;
   monthlyGoalInput.value = String(monthlyGoalValue);
   monthlyGoalHoursText.textContent = `${formatHours(monthlyGoalHours)} no mes`;
+  includeTodayInput.checked = includeTodayInPace;
   workedHours.textContent = formatHours(totalHours);
   earnedValue.textContent = formatCurrency(totalEarned);
   jasmineTotal.textContent = formatHours(jasmineHours);
@@ -500,19 +516,19 @@ function render() {
   remainingHours.textContent = formatHours(missingHours);
   remainingValue.textContent = formatCurrency(missingValue);
   paceRemainingHours.textContent = formatHours(missingHours);
-  pacePeriod.textContent = `Ate ${remainingDays.lastDay.toLocaleDateString('pt-BR', {
+  pacePeriod.textContent = `${includeTodayInPace ? 'Incluindo hoje' : 'A partir de amanha'}, ate ${paceRemainingDays.lastDay.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: 'long'
   })}`;
   businessDayHours.textContent = formatDailyHours(hoursPerBusinessDay);
   businessDaysCount.textContent = formatDayCount(
-    remainingDays.businessDays,
+    paceRemainingDays.businessDays,
     'dia util',
     'dias uteis'
   );
   calendarDayHours.textContent = formatDailyHours(hoursPerCalendarDay);
   calendarDaysCount.textContent = formatDayCount(
-    remainingDays.calendarDays,
+    paceRemainingDays.calendarDays,
     'dia corrido',
     'dias corridos'
   );
@@ -615,6 +631,12 @@ monthlyGoalInput.addEventListener('input', () => {
 
   monthlyGoalValue = goalValue;
   saveMonthlyGoalValue();
+  render();
+});
+
+includeTodayInput.addEventListener('change', () => {
+  includeTodayInPace = includeTodayInput.checked;
+  saveIncludeTodayInPace();
   render();
 });
 

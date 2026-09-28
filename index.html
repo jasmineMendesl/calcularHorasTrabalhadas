@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Contador de Horas</title>
-  <link rel="stylesheet" href="style.css?v=20260611-2">
+  <link rel="stylesheet" href="style.css?v=20260928-1">
 </head>
 <body>
   <main class="app">
@@ -89,6 +89,10 @@
         <span>Ritmo para fechar a meta</span>
         <strong id="pace-title"><span id="pace-remaining-hours">176h</span> restantes</strong>
         <small id="pace-period">Ate o fim do mes</small>
+        <label class="today-toggle" for="include-today-input">
+          <span>Contar hoje no ritmo</span>
+          <input id="include-today-input" type="checkbox" checked>
+        </label>
       </div>
 
       <div class="pace-metrics">
@@ -196,6 +200,6 @@
     </section>
   </main>
 
-  <script src="script.js?v=20260611-2"></script>
+  <script src="script.js?v=20260928-1"></script>
 </body>
 </html>
