@@ -1,5 +1,5 @@
-const HOUR_VALUE = 60;
-const DEFAULT_GOAL_VALUE = 10560;
+const HOUR_VALUE = 70;
+const DEFAULT_GOAL_VALUE = 12320;
 const STORAGE_KEY = 'hourCounterEntries';
 const GOAL_VALUE_STORAGE_KEY = 'monthlyGoalValue';
 const LEGACY_GOAL_HOURS_STORAGE_KEY = 'monthlyGoalHours';
